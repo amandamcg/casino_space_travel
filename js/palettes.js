@@ -109,6 +109,21 @@ export function hexToRgb(hex) {
   ];
 }
 
+/**
+ * No lime green (Amanda, 2026-10-31, board #134): a key is lime when its hue sits between
+ * yellow-green and green (about 65 to 112 degrees) with real saturation and middling lightness.
+ */
+export function isLime(rgb) {
+  const [h, s, l] = rgbToHsl(rgb);
+  return h >= 0.18 && h <= 0.31 && s >= 0.3 && l >= 0.25 && l <= 0.82;
+}
+
+/** The keys without the lime ones; a palette keeps at least two keys (then it is left alone). */
+export function dropLime(keys) {
+  const kept = keys.filter((k) => !isLime(k));
+  return kept.length >= 2 ? kept : keys;
+}
+
 export function rgbToHsl([r, g, b]) {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);

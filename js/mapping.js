@@ -376,6 +376,40 @@ export function transformRegion(region, degrees = 0, scale = 1) {
   return region;
 }
 
+/**
+ * Give a polygon region the shape of a measured outline, in place (board #259).
+ * `outline` is a list of [x, y] in any unit with y down (the photo's inches,
+ * as the rock is seen); it lands on the region's old centre, sized evenly so
+ * its bounding box has the same larger side as the region's had. `flip`
+ * mirrors it left to right. Name, look, set, angle and the rest stay. Any
+ * other shape, or an outline that is not at least 3 finite points with some
+ * size, leaves the region untouched.
+ */
+export function shapeFromOutline(region, outline, { flip = false } = {}) {
+  if (!region || region.shape !== "polygon" || !Array.isArray(outline)) return region;
+  if (outline.length < 3 || outline.length > MAX_MASK_POINTS) return region;
+  const finite = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  if (!outline.every(finite) || !(region.corners || []).every(finite)) return region;
+  const from = bounds(outline);
+  const to = bounds(region.corners);
+  const size = Math.max(from.w, from.h);
+  const scale = Math.max(to.w, to.h) / size;
+  if (!(size > 0) || !(scale > 0) || !Number.isFinite(scale)) return region;
+  const [ox, oy] = centreOf(outline);
+  const [cx, cy] = centreOf(region.corners);
+  const side = flip ? -1 : 1;
+  region.corners = outline.map(([x, y]) => [cx + (x - ox) * scale * side, cy + (y - oy) * scale]);
+  return region;
+}
+
+/** Mirror a polygon region left to right about its own middle, in place; others untouched. */
+export function mirrorRegion(region) {
+  if (!region || region.shape !== "polygon" || !(region.corners || []).length) return region;
+  const [cx] = centreOf(region.corners);
+  region.corners = region.corners.map(([x, y]) => [2 * cx - x, y]);
+  return region;
+}
+
 /** Corners of an axis-aligned rectangle, TL, TR, BR, BL. */
 /** Which projector a region is on: 0 for the first OUTPUT_WIDTH of the stage, 1 for the next. */
 export function outputOf(region, outputs = Infinity) {

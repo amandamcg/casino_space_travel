@@ -28,6 +28,11 @@
   .foot { margin: 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; font: 700 17.2px/1.9 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.21em; opacity: 0.96; color: #000; text-shadow: none; pointer-events: none; }
   .foot a { color: #000; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
   .foot span { white-space: nowrap; }
+  .foot .brk { display: none; }
+  /* The foot's underline is a line of the link's own colour, not the text's underline: a
+     browser draws that one differently on links it has visited, so "email" stood out from
+     the other two (Amanda, 2026-12-07, board #273). */
+  .foot a { text-decoration: none; border-bottom: 2px solid currentColor; padding-bottom: 0.02em; }
   #hint { position: fixed; left: 0; right: 0; bottom: max(70px, calc(env(safe-area-inset-bottom) + 60px)); text-align: center; pointer-events: none; padding: 0 16px; display: none; }
   #hint.stay { display: block; }
   /* The hand-lettered mark in the middle of the screen, the dates under it. The mark is
@@ -76,6 +81,10 @@
      spaced less wide so an entry wraps to two lines at most. */
   .dates { margin: 0; text-align: center; color: #000; opacity: 0.96; font: 700 17.2px/1.35 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.21em; text-transform: lowercase; white-space: nowrap; text-shadow: none; }
   .dates p { margin: 0; }
+  /* A show that is over stays, struck through, with DONE! before it, not struck (Amanda,
+     2026-12-07, board #273). */
+  .dates .done { text-transform: none; }
+  .dates s { text-decoration: line-through; text-decoration-thickness: 2px; }
   .dates p + p { margin-top: 0.6em; }
   /* Links in the dates: the title block lets the mouse through to the light, so only the
      links themselves take clicks; a thin underline says they are links. */
@@ -85,7 +94,44 @@
     .dates { font-size: 21px; letter-spacing: 0; white-space: normal; text-wrap: balance; max-width: 96vw; }
     .dates p + p { margin-top: 0.75em; }
     .foot { font-size: 21px; letter-spacing: 0.024em; }
+    /* On a phone the foot is two lines, and the dot that would lead the second is dropped
+       (Amanda, 2026-12-07, board #273). */
+    .foot { text-align: center; }
+    .foot .dot2 { display: none; }
+    .foot .brk { display: inline; }
   }
+  /* The mailing list's box (board #273): a plate over the dimmed page, in the page's type and
+     its colours of the moment (Amanda, 2026-12-07): the palette's dark colour for the plate,
+     its light one for the words and lines, as the letters have them (--letters, --rim). */
+  #list { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.72); padding: 16px; }
+  #list[hidden] { display: none; }
+  .list-plate { position: relative; box-sizing: border-box; width: min(440px, 100%); background: var(--letters); border: 1px solid var(--rim); color: var(--rim); padding: 44px; border-radius: 2px; text-align: center; font: 700 16px/1.5 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.08em; text-transform: lowercase; }
+  /* A black keyline round the plate, like the letters'. The words' stepped shadow was tried
+     on it and taken off: on a plain rectangle it reads as a block of colour down one side
+     (Amanda, 2026-12-07, board #273). */
+  .list-plate { box-shadow: 0 0 0 1.5px #000; }
+  .list-plate p { margin: 0 0 18px; }
+  .list-plate input[type="email"] { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; letter-spacing: 0.04em; text-transform: none; background: var(--letters); color: var(--rim); border: 1px solid var(--rim); border-radius: 2px; padding: 11px 12px; margin: 0 0 12px; }
+  .list-plate input[type="email"]::placeholder { color: var(--rim); opacity: 0.8; }
+  .list-plate button { font: inherit; text-transform: lowercase; letter-spacing: 0.21em; background: var(--rim); color: var(--letters); border: 1px solid var(--rim); border-radius: 2px; padding: 11px 12px; cursor: pointer; box-sizing: border-box; width: 100%; display: block; }
+  .list-plate button:disabled { opacity: 0.5; }
+  /* The send button's face is a live piece of the fractal, the piece under the light (Amanda,
+     2026-12-07); its word is lettered like the page's, with the black keyline, so it reads on
+     any colours. Until a frame is copied the button is the plain plate colour. */
+  .list-plate button { position: relative; overflow: hidden; }
+  .list-plate button canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .list-plate button span { position: relative; }
+  .list-plate button.lit span { color: var(--letters); -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
+  /* The message under "send" takes no room until there is one, so the plate's top and bottom
+     margins match (Amanda, 2026-12-07). */
+  .list-plate .list-note { margin: 14px 0 0; font-weight: 400; font-size: 13px; }
+  .list-plate .list-note:empty { display: none; }
+  .list-plate .list-thanks { margin: 0; }
+  .list-plate .list-thanks p { margin: 0 0 16px; font-size: 20px; letter-spacing: 0.21em; }
+  .list-again { color: var(--rim); font-weight: 400; font-size: 13px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+  .list-plate [hidden] { display: none; }
+  .list-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  .list-close { position: absolute; top: 4px; right: 12px; color: var(--rim); text-decoration: none; font-size: 22px; line-height: 1.2; }
   #enable { position: fixed; left: 50%; top: 78%; transform: translate(-50%, -50%); font: inherit; background: #14161a; color: #eef; border: 1px solid #3c4352; padding: 12px 18px; }
 </style>
 </head>
@@ -94,15 +140,37 @@
 <div id="title">
   <div class="mark" role="img" aria-label="Casino Space Travel"></div>
   <div class="dates">
-    <p>nov 7 at 7pm - puppets @ <a href="https://www.facebook.com/events/1463210562338462/" target="_blank" rel="noopener">beatnik</a></p>
+    <p><span class="done">✓ DONE!</span> <s>nov 7 at 7pm - puppets @ <a href="https://www.facebook.com/events/1463210562338462/" target="_blank" rel="noopener">beatnik</a></s></p>
     <p>dec 12-jan 3 - immersive w/ <a href="http://feralgirlcollective.net/" target="_blank" rel="noopener">ferals</a> @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
     <p>jan 1 - sound bath @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
   </div>
-  <p class="foot"><span><a href="https://casinospacetravel.bandcamp.com/" target="_blank" rel="noopener">bandcamp</a> • <a href="mailto:casinospacetravelmusic@protonmail.com?subject=hello&amp;body=send%20updates%20please">keep in touch</a></span></p>
+  <p class="foot"><span><a href="https://casinospacetravel.bandcamp.com/" target="_blank" rel="noopener">bandcamp</a> • <a href="mailto:casinospacetravelmusic@protonmail.com">email</a><span class="dot2"> • </span><br class="brk"><a href="#mailing-list">mailing list</a></span></p>
 </div>
 <p id="hint"></p>
+<!-- The mailing list (board #273): the foot's link, or the address ending #mailing-list,
+     opens it; js/mailinglist.js sends the address to Amanda's form and swaps in the thanks. -->
+<div id="list" hidden role="dialog" aria-modal="true" aria-labelledby="list-say">
+  <div class="list-plate">
+    <a class="list-close" href="#" aria-label="close">×</a>
+    <form novalidate>
+      <p id="list-say">get occasional email about new project</p>
+      <input type="email" name="email" placeholder="email..." autocomplete="email" aria-label="email" required>
+      <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" class="list-trap">
+      <button type="submit"><canvas aria-hidden="true"></canvas><span>sign up</span></button>
+      <p class="list-note" aria-live="polite"></p>
+    </form>
+    <div class="list-thanks" hidden>
+      <p>cheers, will be in touch</p>
+      <a class="list-again" href="#mailing-list">add another email</a>
+    </div>
+  </div>
+</div>
 <button id="enable" hidden>Tap to let the page use your phone's tilt</button>
 
 <script type="module" src="js/experience.js"></script>
+<script type="module">
+  import { initMailingList } from "./js/mailinglist.js";
+  initMailingList();
+</script>
 </body>
 </html>

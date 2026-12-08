@@ -50,7 +50,7 @@ S.morphMax = 60;
 S.holdMin = 5;
 S.holdMax = 15;
 // The palettes Amanda has liked in the show, a static copy (js/liked-palettes.json, from
-// show 8/data/palettes.json), so the page draws from the same pool as the gallery
+// show 10/data/palettes.json), so the page draws from the same pool as the gallery
 // (Amanda, 2026-10-08). Without the file, the built-in palettes alone.
 fetch("js/liked-palettes.json")
   .then((r) => (r.ok ? r.json() : null))
@@ -1144,6 +1144,15 @@ function frame(now) {
     rockState.flatMap((r) => [r.from, r.to, clamp((r.at - ROCK_HOLD) / ROCK_FADE, 0, 1), r.base]),
   );
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // The mailing list's send button shows a piece of this picture (board #273): it copies it
+  // here, straight after the draw, while the picture is still there to copy.
+  if (typeof window.afterFractalFrame === "function") {
+    try {
+      window.afterFractalFrame(view);
+    } catch {
+      window.afterFractalFrame = null; // a copy that fails once is not tried again
+    }
+  }
   // Fade the page in once a few frames are drawn and the type is ready, so nothing is
   // seen settling into place (Amanda, 2026-10-21).
   if (frameNo === 3) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => document.body.classList.add("in"));

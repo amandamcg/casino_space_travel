@@ -10,7 +10,9 @@
  *   4. tonemap   log-density, gamma, vibrancy, background, grain -> screen.
  *
  * A fifth, occasional pass downsamples the accumulation to 32x32 and reads
- * it back so the show can auto-frame the camera and notice dead designs.
+ * it back so the show can auto-frame the camera and notice dead designs. Once per design
+ * the tone pass is run again into a 128 px snapshot, and a few of those are drawn back as
+ * faint sprites: the far galaxies around the flight (galaxies.js).
  *
  * Requires WebGL2 + EXT_color_buffer_float (or the half-float variant).
  * The constructor throws if the GPU can't do it; main.js then falls back
@@ -20,6 +22,7 @@
 import { MAX_XFORMS, NVAR, NPRM, PALETTE_SIZE, cumulativeWeights } from "./genome.js";
 
 const STATS_SIZE = 32;
+const SNAP_SIZE = 128; // a far galaxy's snapshot, px square
 // Frames to give the GPU for a stats read before reading the old, waiting way.
 const STATS_STALL = 12;
 
@@ -201,25 +204,32 @@ precision highp float;
 uniform sampler2D u_acc;
 uniform vec3 u_bg, u_bg2;
 uniform float u_bgAngle, u_bgShift, u_bgGrad;
-uniform float u_exposure, u_gamma, u_vib, u_bgMix, u_grain, u_time, u_floor;
+uniform float u_exposure, u_gamma, u_vib, u_bgMix, u_grain, u_time, u_floor, u_light;
+uniform float u_black, u_bgLevel, u_boost; // the look: black point, background level, colour boost (settings.js)
+uniform sampler2D u_pal; // the palette, for the wave background
+uniform float u_bgWaves, u_bgBands, u_bgWaveAmp; // the wave background (settings.js, board #124)
+uniform float u_bgWaveZoom; // the waves breathing in and out (board #131)
+uniform float u_bgWaveLen; // how long a wave is across the frame: 1 as drawn first, 4 = one wave fills the screen
 uniform vec2 u_res;
 uniform float u_deBlur;
+uniform float u_snap; // 1: a snapshot of the middle square, the flame alone (galaxies.js)
 in vec2 v_uv;
 out vec4 o;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec4 a0 = textureLod(u_acc, v_uv, 0.0);
+  vec2 uv = u_snap > 0.5 ? vec2(0.5 + (v_uv.x - 0.5) * u_res.y / u_res.x, v_uv.y) : v_uv;
+  vec4 a0 = textureLod(u_acc, uv, 0.0);
   vec4 a = a0;
   if (u_deBlur > 0.0) {
     // Density estimation on the cheap: the accumulation buffer has
     // mipmaps, so a blurrier level is one fetch away. Thin areas read a
     // wide level, dense areas read the sharp one.
-    vec4 b1 = textureLod(u_acc, v_uv, 1.0);
+    vec4 b1 = textureLod(u_acc, uv, 1.0);
     float dens = max(b1.a, a0.a);
     float k = clamp(dens / (16.0 * u_deBlur), 0.0, 1.0);
     float lod = mix(3.2, 0.0, smoothstep(0.0, 1.0, k)) * min(u_deBlur * 1.25, 1.4);
-    a = textureLod(u_acc, v_uv, lod);
+    a = textureLod(u_acc, uv, lod);
   }
   // Background: soft blobs of the second color (and a third derived from
   // both) drifting over the first, so it reads as a shifting cloud rather
@@ -241,6 +251,38 @@ void main() {
     float w = exp(-d * d) * u_bgGrad;
     bgc = mix(bgc, (i % 2 == 0) ? u_bg2 : bg3, w);
   }
+  if (u_bgWaves > 0.0) {
+    // The wave background (board #124, the 70s textile): the whole palette in hard bands
+    // along an axis that bends in slow waves and drifts with the background's speed.
+    // Dimmed so the flame still reads over it; Background level scales it like the blobs.
+    vec2 cw = (v_uv - 0.5) * vec2(1.333, 1.0);
+    vec2 dir = vec2(cos(u_bgAngle), sin(u_bgAngle));
+    float along = dot(cw, dir);
+    float across = dot(cw, vec2(-dir.y, dir.x));
+    float wl = max(u_bgWaveLen, 0.25);
+    float bend = u_bgWaveAmp * 0.22 * wl * (sin(across * 5.0 / wl + s * 0.7) + 0.5 * sin(across * 11.0 / wl - s * 0.45));
+    float bands = max(u_bgBands, 2.0);
+    vec3 wave;
+    if (u_bgWaveZoom > 0.0) {
+      // Zoom (board #131): the bands breathe in and out from the middle line. The pattern lives
+      // in log space, so a zoom is a slide along it and nothing ever jumps; each band has its own
+      // place in the palette, a small step from its neighbour, so colours well up and sink back.
+      // In and out (Amanda, 2026-10-31: "more frequently"): a breath, a slow sine in log space;
+      // at 1 a breath takes about 25 s at the resting background motion, at 2 about 13 s.
+      float cyc = 0.6 * sin(s * 1.2 * u_bgWaveZoom);
+      float a = abs(along * 0.9 + bend) + 0.015;
+      float lt = log2(a) * 0.5 + cyc;
+      float idx = floor(lt * bands);
+      float band = fract(idx * 0.0618 + 0.1);
+      wave = texture(u_pal, vec2(band, 0.5)).rgb * 0.7;
+    } else {
+      float t = along * 0.9 + 0.5 + s * 0.03 + bend;
+      float band = (floor(fract(t) * bands) + 0.5) / bands;
+      wave = texture(u_pal, vec2(band, 0.5)).rgb * 0.7;
+    }
+    bgc = mix(bgc, wave, u_bgWaves);
+  }
+  bgc *= u_bgLevel;
   // Noise floor: pixels with only a stray hit or two fade out instead of
   // speckling the whole frame.
   float cnt = a.a * smoothstep(u_floor * 0.5, u_floor * 1.5, a.a);
@@ -250,6 +292,10 @@ void main() {
   float g = 1.0 / u_gamma;
   vec3 colG = pow(max(avg * lum, 0.0), vec3(g));
   float lumG = pow(lum, g);
+  // The flight's light (main.js, flight.js): the drawing dimmed after the tone curve, so a
+  // dense far-off dot is faint too. 1.0 in the show as it stands.
+  colG *= u_light;
+  lumG *= u_light;
   // Cap the brightness multiplier so dense areas stay the palette's hue
   // instead of bleaching to white; a soft roll-off handles the rest.
   vec3 col = mix(colG, avg * min(lumG, 1.9), u_vib);
@@ -257,12 +303,48 @@ void main() {
   // channel compresses, so a dense pink core brightens to pink, not white.
   float m = max(col.r, max(col.g, col.b));
   if (m > 0.0) col *= (1.0 - exp(-m * 1.5)) / m;
-  col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.3);
+  col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, u_boost);
+  // Black point: the darkest tones go to black first, the bright ones keep their place.
+  col = max(col - vec3(u_black), 0.0) / (1.0 - u_black);
   float alpha = clamp(lumG, 0.0, 1.0);
+  if (u_snap > 0.5) {
+    // The snapshot: the flame's own light, no background and no grain, to add over the dark.
+    o = vec4(clamp(col, 0.0, 1.0), alpha);
+    return;
+  }
   vec3 outc = bgc * (1.0 - alpha * u_bgMix) + col;
   // Grain multiplies, so it is texture in the image's own color, not white dust.
   outc *= 1.0 + (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) * u_grain * 2.5;
   o = vec4(clamp(outc, 0.0, 1.0), 1.0);
+}`;
+
+// A far galaxy (galaxies.js): one snapshot drawn as a small additive sprite, its edge
+// feathered so it reads as a smudge of light and never as a card.
+const SPRITE_VS = `#version 300 es
+precision highp float;
+uniform vec2 u_pos, u_half;
+uniform float u_rot, u_tilt; // its plane (galaxies.js, board #123): a spin, and a squash toward edge-on
+out vec2 v_uv;
+void main() {
+  vec2 p = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
+  v_uv = p;
+  vec2 q = (p * 2.0 - 1.0) * vec2(1.0, 1.0 - 0.85 * u_tilt);
+  float c = cos(u_rot), sn = sin(u_rot);
+  q = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
+  gl_Position = vec4(u_pos + q * u_half, 0.0, 1.0);
+}`;
+
+const SPRITE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform float u_alpha;
+in vec2 v_uv;
+out vec4 o;
+void main() {
+  vec3 c = texture(u_tex, v_uv).rgb;
+  float d = length(v_uv - 0.5);
+  float v = 1.0 - smoothstep(0.28, 0.5, d);
+  o = vec4(c * (u_alpha * v), 1.0);
 }`;
 
 const STATS_FS = `#version 300 es
@@ -360,9 +442,13 @@ export class FlameRenderer {
     this.pTone = program(gl, QUAD_VS, TONE_FS);
     this.uTone = uniforms(gl, this.pTone, [
       "u_acc", "u_bg", "u_bg2", "u_bgAngle", "u_bgShift", "u_bgGrad",
-      "u_exposure", "u_gamma", "u_vib", "u_bgMix", "u_grain", "u_time", "u_floor",
-      "u_res", "u_deBlur",
+      "u_exposure", "u_gamma", "u_vib", "u_bgMix", "u_grain", "u_time", "u_floor", "u_light",
+      "u_black", "u_bgLevel", "u_boost", "u_pal", "u_bgWaves", "u_bgBands", "u_bgWaveAmp", "u_bgWaveZoom", "u_bgWaveLen",
+      "u_res", "u_deBlur", "u_snap",
     ]);
+    this.pSprite = program(gl, SPRITE_VS, SPRITE_FS);
+    this.uSprite = uniforms(gl, this.pSprite, ["u_pos", "u_half", "u_tex", "u_alpha", "u_rot", "u_tilt"]);
+    this.snaps = []; // the far galaxies' snapshot textures, made as they are asked for
     this.pStats = program(gl, QUAD_VS, STATS_FS);
     this.uStats = uniforms(gl, this.pStats, ["u_acc", "u_exposure", "u_floor"]);
 
@@ -583,9 +669,86 @@ export class FlameRenderer {
     gl.uniform1f(this.uTone.u_grain, o.grain);
     gl.uniform1f(this.uTone.u_time, o.time);
     gl.uniform1f(this.uTone.u_floor, o.floor ?? 0);
+    gl.uniform1f(this.uTone.u_light, o.light ?? 1);
+    gl.uniform1f(this.uTone.u_black, o.black ?? 0);
+    gl.uniform1f(this.uTone.u_bgLevel, o.bgLevel ?? 1);
+    gl.uniform1f(this.uTone.u_boost, o.colorBoost ?? 1.3);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.palTex);
+    gl.uniform1i(this.uTone.u_pal, 1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(this.uTone.u_bgWaves, o.bgWaves ?? 0);
+    gl.uniform1f(this.uTone.u_bgBands, o.bgBands ?? 9);
+    gl.uniform1f(this.uTone.u_bgWaveAmp, o.bgWaveAmp ?? 0.5);
+    gl.uniform1f(this.uTone.u_bgWaveZoom, o.bgWaveZoom ?? 0);
+    gl.uniform1f(this.uTone.u_bgWaveLen, o.bgWaveLen ?? 1);
     gl.uniform2f(this.uTone.u_res, this.width, this.height);
     gl.uniform1f(this.uTone.u_deBlur, o.deBlur ?? 0);
+    gl.uniform1f(this.uTone.u_snap, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /**
+   * A small snapshot of the flame as it stands (the middle square of the frame, the flame's
+   * light alone) into snapshot texture `i`, for the far galaxies (galaxies.js). Once per
+   * design, right after draw(): the tone pass again at SNAP_SIZE, then its mipmaps, so a
+   * tiny sprite of it does not shimmer.
+   */
+  snapshot(i) {
+    const gl = this.gl;
+    if (!this.snaps[i]) {
+      const t = this.makeTarget(SNAP_SIZE, SNAP_SIZE, gl.RGBA8);
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      this.snaps[i] = t;
+    }
+    const t = this.snaps[i];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+    gl.viewport(0, 0, SNAP_SIZE, SNAP_SIZE);
+    gl.useProgram(this.pTone); // its other uniforms are still those of the last draw()
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.acc[this.accIdx].tex);
+    gl.uniform1i(this.uTone.u_acc, 0);
+    gl.uniform1f(this.uTone.u_light, 1);
+    gl.uniform1f(this.uTone.u_snap, 1);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1f(this.uTone.u_snap, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  /**
+   * The far galaxies over the picture: a handful of sprites { x, y, size, alpha, tex } (x, y
+   * the centre in NDC, size the half-height in NDC, tex a snapshot index), added to the
+   * screen. Right after draw(), in the same frame.
+   */
+  drawSprites(list) {
+    if (!list.length) return;
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.useProgram(this.pSprite);
+    gl.bindVertexArray(this.vao);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(this.uSprite.u_tex, 0);
+    const aspect = this.height / this.width;
+    for (const s of list) {
+      const t = this.snaps[s.tex];
+      if (!t) continue;
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      gl.uniform2f(this.uSprite.u_pos, s.x, s.y);
+      gl.uniform2f(this.uSprite.u_half, s.size * aspect, s.size);
+      gl.uniform1f(this.uSprite.u_alpha, s.alpha);
+      gl.uniform1f(this.uSprite.u_rot, s.rot || 0);
+      gl.uniform1f(this.uSprite.u_tilt, s.tilt || 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.disable(gl.BLEND);
   }
 
   /** Draw the 32 x 32 density picture of the accumulation buffer; leaves its target bound. */

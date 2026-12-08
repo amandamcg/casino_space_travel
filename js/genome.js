@@ -12,7 +12,7 @@
  */
 
 import { clamp, lerp } from "./rng.js";
-import { CURATED, hexToRgb, rgbToHsl, pickWeighted } from "./palettes.js";
+import { CURATED, hexToRgb, rgbToHsl, pickWeighted, dropLime } from "./palettes.js";
 
 export const MAX_XFORMS = 6;
 export const NVAR = 40;
@@ -105,7 +105,7 @@ export function setLikedPalettes(list, only) {
 function curatedKeys(rng) {
   const pool = likedOnly ? likedPalettes : likedPalettes.length ? CURATED.concat(likedPalettes) : CURATED;
   const p = pickWeighted(rng, pool);
-  const keys = p.colors.map(hexToRgb);
+  const keys = dropLime(p.colors.map(hexToRgb)); // no lime green (board #134)
   // Random rotation of the key order keeps the same combo from always
   // starting on the same color.
   const start = rng.int(0, keys.length - 1);
@@ -138,7 +138,8 @@ function makePalette(rng, twoHueOdds = 0.4, curatedOdds = 0.75) {
       keys.push(hsl(h, rng.range(0.5, 1), rng.range(0.35, 0.8)));
     }
   }
-  return { palette: paletteFromKeys(keys, 0), keys, name: "random" };
+  const noLime = dropLime(keys); // no lime green (board #134)
+  return { palette: paletteFromKeys(noLime, 0), keys: noLime, name: "random" };
 }
 
 /**
@@ -308,12 +309,26 @@ const ARCHETYPES = [
     mains: ["moebius", "log", "julian", "pdj", "waves", "exponential", "cosine"] },
 ];
 
-function pickArchetype(rng) {
+/** The master panel's key for an archetype's weight: mixWisps, mixBubbles, ... (board #130, #132). */
+export function mixKey(name) {
+  return "mix" + name[0].toUpperCase() + name.slice(1);
+}
+
+/** Each archetype's name and its built-in weight, for the settings schema. */
+export const ARCHETYPE_WEIGHTS = ARCHETYPES.map((a) => ({ name: a.name, weight: a.weight }));
+
+function pickArchetype(rng, settings = null) {
+  // The Design mix knobs can re-weight the archetypes (0 = never); without them, the built-in weights.
+  const w = (a) => {
+    const v = settings ? settings[mixKey(a.name)] : undefined;
+    return typeof v === "number" && v >= 0 ? v : a.weight;
+  };
   let total = 0;
-  for (const a of ARCHETYPES) total += a.weight;
+  for (const a of ARCHETYPES) total += w(a);
+  if (total <= 0) return ARCHETYPES[0];
   let r = rng.next() * total;
   for (const a of ARCHETYPES) {
-    r -= a.weight;
+    r -= w(a);
     if (r <= 0) return a;
   }
   return ARCHETYPES[0];
@@ -321,7 +336,7 @@ function pickArchetype(rng) {
 
 export function randomGenome(rng, settings) {
   const pool = enabledVariations(settings);
-  const arch = pickArchetype(rng);
+  const arch = pickArchetype(rng, settings);
   // Lead variations: the archetype's list filtered by what the panel allows.
   let mains = arch.mains.filter((n) => pool.includes(n) || n === "linear");
   if (!mains.length) mains = enabledVariations(settings, { mains: true });
@@ -618,6 +633,7 @@ export class FlameAnimator {
     this.morphSpeedMul = 1;
     this.generation = 0;
     this.t = 0;
+    this.colorTween = null; // a colour change gliding in (board #133): { from, bgFrom, bg2From, t, secs }
     this.cw = new Float32Array(MAX_XFORMS);
     this.paletteShift = 0;
     this.morphSecs = this.pickMorphSecs();
@@ -678,9 +694,32 @@ export class FlameAnimator {
     for (const g of [this.a, this.b]) rederiveBackground(this.rng, g);
   }
 
-  /** Swap to a fresh palette (and matching background) on the spot. */
+  /**
+   * Use this palette (hex keys) on the live designs now, with a background to match: the
+   * palettes page's replay in the show (board #120). The next design picks its own again.
+   */
+  usePalette(colors, name = "replay") {
+    const keys = colors.map(hexToRgb);
+    const palette = paletteFromKeys(keys, this.rng.next());
+    const [bg, bg2] = backgroundPair(this.rng, keys, this.rng.next() < (this.settings.bgColored ?? 0.5));
+    this.setColors({ palette, paletteName: name, bg, bg2 });
+  }
+
+  /** Swap to a fresh palette (and matching background): on the spot, or gliding (board #133). */
   swapPalette() {
-    const p = randomPaletteSet(this.rng, this.settings);
+    this.setColors(randomPaletteSet(this.rng, this.settings));
+  }
+
+  /**
+   * New colours for the live designs. With Colour change (s) at 0 they switch on the spot, as
+   * they always did; above 0 the picture glides from the colours it shows to the new ones over
+   * that many seconds (board #133: "morph through colours more than switch").
+   */
+  setColors(p) {
+    const secs = this.settings.colorMorph ?? 0;
+    const from = new Float32Array(this.cur.palette);
+    const bgFrom = [...this.cur.bg];
+    const bg2From = [...this.cur.bg2];
     for (const g of [this.a, this.b, this.cur]) {
       g.palette = new Float32Array(p.palette);
       g.paletteName = p.paletteName;
@@ -688,6 +727,7 @@ export class FlameAnimator {
       g.bg2 = [...p.bg2];
     }
     this.paletteShift = this.rng.next();
+    this.colorTween = secs > 0 ? { from, bgFrom, bg2From, t: 0, secs } : null;
   }
 
   /** Force a new target and a quick morph (toy spike, dead flame, panel). */
@@ -756,6 +796,20 @@ export class FlameAnimator {
     }
     const e = this.s * this.s * (3 - 2 * this.s);
     lerpGenome(this.a, this.b, e, this.cur);
+    if (this.colorTween) {
+      // A colour change gliding in: the shown colours are still part old, part new.
+      const tw = this.colorTween;
+      tw.t += dt;
+      const u = Math.min(1, tw.t / tw.secs);
+      const k = u * u * (3 - 2 * u);
+      const pal = this.cur.palette;
+      for (let i = 0; i < pal.length; i++) pal[i] = tw.from[i] + (pal[i] - tw.from[i]) * k;
+      for (let i = 0; i < 3; i++) {
+        this.cur.bg[i] = tw.bgFrom[i] + (this.cur.bg[i] - tw.bgFrom[i]) * k;
+        this.cur.bg2[i] = tw.bg2From[i] + (this.cur.bg2[i] - tw.bg2From[i]) * k;
+      }
+      if (u >= 1) this.colorTween = null;
+    }
     this.applyWobble(energy);
     return this.out;
   }
