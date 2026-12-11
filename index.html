@@ -95,20 +95,21 @@
   /* The dates: one paragraph each, lines tight within an entry, a clear gap between
      entries. On a desktop 13px on one line each; on a phone at least 12pt (16px),
      spaced less wide so an entry wraps to two lines at most. */
-  .dates { margin: 0; text-align: center; color: #000; opacity: 0.96; font: 700 17.2px/1.35 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.21em; text-transform: lowercase; white-space: nowrap; text-shadow: none; }
+  .dates { margin: 0; text-align: center; color: #000; opacity: 0.96; font: 700 17.2px/1.35 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.21em; text-transform: lowercase; white-space: normal; text-wrap: balance; max-width: 94vw; text-shadow: none; }
   .dates p { margin: 0; }
+  .dates .nb { white-space: nowrap; } /* a span of dates or hours never breaks at its hyphen */
   /* A show that is over stays, struck through, with DONE! before it, not struck (Amanda,
      2026-12-07, board #273). */
   .dates .done { text-transform: none; }
   .dates s { text-decoration: line-through; text-decoration-thickness: 2px; }
-  .dates p + p { margin-top: 0.6em; }
+  .dates p + p { margin-top: 1.3em; }
   /* Links in the dates: the title block lets the mouse through to the light, so only the
      links themselves take clicks; a thin underline says they are links. */
   .dates a { color: inherit; pointer-events: auto; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: rgba(0, 0, 0, 0.55); }
   @media (max-width: 760px) {
     #title, .ghost-copy { padding: 0 4px; width: 100vw; }
     .dates { font-size: 21px; letter-spacing: 0; white-space: normal; text-wrap: balance; max-width: 96vw; }
-    .dates p + p { margin-top: 0.75em; }
+    .dates p + p { margin-top: 1.4em; }
     .foot { font-size: 21px; letter-spacing: 0.024em; }
     /* On a phone the foot is two lines, and the dot that would lead the second is dropped
        (Amanda, 2026-12-07, board #273). */
@@ -148,7 +149,10 @@
   .list-plate [hidden] { display: none; }
   .list-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
   .list-close { position: absolute; top: 4px; right: 12px; color: var(--rim); text-decoration: none; font-size: 22px; line-height: 1.2; }
-  #enable { position: fixed; left: 50%; top: 78%; transform: translate(-50%, -50%); font: inherit; background: #14161a; color: #eef; border: 1px solid #3c4352; padding: 12px 18px; }
+  /* The tilt box at the start, on phones that must be asked: the mailing list's plate. */
+  #tilt { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.72); padding: 16px; }
+  #tilt[hidden] { display: none; }
+  .tilt-skip { display: inline-block; margin-top: 16px; color: var(--rim); font-weight: 400; font-size: 13px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 </style>
 </head>
 <body>
@@ -157,8 +161,8 @@
   <div class="mark" role="img" aria-label="Casino Space Travel"></div>
   <div class="dates">
     <p><span class="done">✓ DONE!</span> <s>nov 7 at 7pm - puppets @ <a href="https://www.facebook.com/events/1463210562338462/" target="_blank" rel="noopener">beatnik</a></s></p>
-    <p>dec 12-jan 3 - immersive w/ <a href="http://feralgirlcollective.net/" target="_blank" rel="noopener">ferals</a> @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
-    <p>jan 1 - sound bath @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
+    <p><span class="nb">dec 12-jan 3</span>, saturdays and sundays <span class="nb">noon-5pm</span> - immersive experience w/ <a href="http://feralgirlcollective.net/" target="_blank" rel="noopener">ferals</a> @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
+    <p>jan 1, <span class="nb">11-noon</span> - new year synthy sound bath @ <a href="https://lamatadoragallery.org/" target="_blank" rel="noopener">la mat</a></p>
   </div>
   <p class="foot"><span><a href="https://casinospacetravel.bandcamp.com/" target="_blank" rel="noopener">bandcamp</a> • <a href="mailto:casinospacetravelmusic@protonmail.com">email</a><span class="dot2"> • </span><br class="brk"><a href="#mailing-list">mailing list</a></span></p>
 </div>
@@ -181,7 +185,16 @@
     </div>
   </div>
 </div>
-<button id="enable" hidden>Tap to let the page use your phone's tilt</button>
+<!-- The tilt box: iPhones must be asked, on a tap, before the page may feel the phone's
+     tilt. A plate over the dimmed page at the start, like the mailing list's (Amanda,
+     2026-12-11); js/experience.js shows it only where the phone asks. -->
+<div id="tilt" hidden role="dialog" aria-modal="true" aria-labelledby="tilt-say">
+  <div class="list-plate">
+    <p id="tilt-say">tilt your phone<br>to move the flashlight</p>
+    <button id="enable" type="button">tap to start</button>
+    <a class="tilt-skip" href="#">no thanks</a>
+  </div>
+</div>
 
 <script type="module" src="js/experience.js"></script>
 <script type="module">

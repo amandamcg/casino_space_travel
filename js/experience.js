@@ -34,6 +34,7 @@ const AUTO_EXP_MAX = 30;
 const view = document.getElementById("view");
 const hint = document.getElementById("hint");
 const enable = document.getElementById("enable");
+const tiltBox = document.getElementById("tilt"); // the plate that asks for the tilt, at the start
 
 function fail(text) {
   hint.textContent = text;
@@ -43,6 +44,7 @@ function fail(text) {
 // ----------------------------------------------------------------- the fractal
 
 const S = defaults();
+S.noWhite = 0; // the palettes as they are here: no white is the gallery room's rule (board #304)
 // On the site a visit is short, so the field keeps morphing: a morph of twenty to sixty
 // seconds, a breath of five to fifteen between (Amanda, 2026-10-21). The show keeps its own.
 S.morphMin = 20;
@@ -781,17 +783,22 @@ function onTilt(e) {
 }
 function startTilt() {
   window.addEventListener("deviceorientation", onTilt);
-  enable.hidden = true;
+  tiltBox.hidden = true;
 }
 if (window.DeviceOrientationEvent) {
   if (typeof DeviceOrientationEvent.requestPermission === "function") {
-    // iPhones ask first, and only on a tap.
-    enable.hidden = false;
+    // iPhones ask first, and only on a tap: a plate over the whole page at the start
+    // (Amanda, 2026-12-11). "no thanks" closes it and the finger moves the light instead.
+    tiltBox.hidden = false;
     enable.addEventListener("click", () => {
       DeviceOrientationEvent.requestPermission()
         .then((state) => state === "granted" && startTilt())
         .catch(() => {});
-      enable.hidden = true;
+      tiltBox.hidden = true;
+    });
+    tiltBox.querySelector(".tilt-skip").addEventListener("click", (e) => {
+      e.preventDefault();
+      tiltBox.hidden = true;
     });
   } else if ("ontouchstart" in window) {
     startTilt();
@@ -835,7 +842,7 @@ window.addEventListener("keydown", (e) => {
 // own clicks (Amanda, 2026-10-07).
 let press = null;
 let tapTimer = 0; // a tap reseeds after a moment, unless a second tap makes it a double
-const onControl = (e) => e.target instanceof Element && e.target.closest("a, button");
+const onControl = (e) => e.target instanceof Element && e.target.closest("a, button, #tilt");
 window.addEventListener("pointerdown", (e) => {
   if (onControl(e)) return;
   press = { x: e.clientX, y: e.clientY, at: performance.now() };
