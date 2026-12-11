@@ -58,6 +58,10 @@ fetch("js/liked-palettes.json")
   .then((r) => (r.ok ? r.json() : null))
   .then((j) => j && setLikedPalettes(j.liked, false))
   .catch(() => {});
+// A page may ask for the field alone, with no stones on it: data-rocks="none" on its html
+// element (the sound bath's page, bath.html; Amanda, 2026-12-11). The stones are then far
+// off the field and next to nothing, so the shader is the same one.
+const NO_ROCKS = document.documentElement.dataset.rocks === "none";
 const rng = makeRng(randomSeed());
 // A different number of shades each time the page is opened (Amanda, 2026-10-07).
 const SPOTS = 4 + Math.floor(rng.next() * 6);
@@ -597,7 +601,7 @@ for (let i = 0; i < SPOTS; i++) {
     y = rng.range(-0.55 * spread + base * 1.4, 0.8 - base * 2.0);
     ok = !underTitle(x, y, base) && spots.every((q) => Math.hypot(q[0] - x, q[1] - y) > base + q[3] + 0.12);
   }
-  spots.push([x, y, base * 0.9, base]); // wide, low stones
+  spots.push(NO_ROCKS ? [60 + i * 6, 60, 0.001, 0.001] : [x, y, base * 0.9, base]); // wide, low stones
   looks.push([rng.range(1.6, 2.6), rng.range(-0.6, 0.6), rng.range(-0.6, 0.6), rng.range(1.0, 5.3)]);
 }
 
@@ -783,10 +787,12 @@ function onTilt(e) {
 }
 function startTilt() {
   window.addEventListener("deviceorientation", onTilt);
-  tiltBox.hidden = true;
+  if (tiltBox) tiltBox.hidden = true;
 }
 if (window.DeviceOrientationEvent) {
   if (typeof DeviceOrientationEvent.requestPermission === "function") {
+    // A page with no tilt box (bath.html) does not ask: the finger moves the light.
+    if (tiltBox && enable) {
     // iPhones ask first, and only on a tap: a plate over the whole page at the start
     // (Amanda, 2026-12-11). "no thanks" closes it and the finger moves the light instead.
     tiltBox.hidden = false;
@@ -800,6 +806,7 @@ if (window.DeviceOrientationEvent) {
       e.preventDefault();
       tiltBox.hidden = true;
     });
+    }
   } else if ("ontouchstart" in window) {
     startTilt();
   }

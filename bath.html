@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-rocks="none">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New Year Synthy Sound Bath - Casino Space Travel</title>
+<meta name="description" content="New Year Synthy Sound Bath. Free. January 1st, 11am to noon, La Matadora Gallery, downtown Joshua Tree.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Casino Space Travel">
+<meta property="og:title" content="New Year Synthy Sound Bath">
+<meta property="og:description" content="Free. January 1st, 11am to noon, La Matadora Gallery, downtown Joshua Tree.">
+<meta property="og:image" content="https://casinospacetravel.com/img/card.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<style>
+  /* The sound bath's page (Amanda, 2026-12-11, board #316): the site's moving fractal with
+     no rocks (data-rocks="none" on the html element, read by js/experience.js) and the
+     poster on top of it. The poster is its ink alone (img/sound-bath.png, made from the
+     flat PDF), in the palette's light colour with a thin black keyline, as the site's
+     letters are, so it reads on any palette. The poster's QR code and the home page's
+     "new year synthy sound bath" link both come here. */
+  body { opacity: 0; transition: opacity 2s ease; }
+  body.in { opacity: 1; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #cfd4dc; font: 14px/1.4 ui-monospace, Menlo, monospace; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 20px; text-align: center; pointer-events: none; padding: 0 16px; display: none; }
+  #hint.stay { display: block; }
+  /* The way back, just above the poster and in line with its left column of words, in the
+     site's letters: the palette's light colour, a black keyline (Amanda, 2026-12-11). */
+  #back { position: absolute; left: 9.4%; bottom: 100%; margin-bottom: 12px; pointer-events: auto; color: var(--letters, #fff); font: 700 15px/1.4 "ABC Areal Mono", ui-monospace, Menlo, "SF Mono", Consolas, monospace; letter-spacing: 0.12em; text-transform: lowercase; text-decoration: none; border-bottom: 2px solid currentColor; white-space: nowrap; }
+  #poster { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; padding: calc(max(10px, env(safe-area-inset-top)) + 42px) 10px max(10px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .sheet { position: relative; height: 100%; max-width: 100%; aspect-ratio: 17 / 22; max-height: calc((100vw - 20px) * 22 / 17);
+    filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000); }
+  .sheet::before { content: ""; display: block; width: 100%; height: 100%; background: var(--letters, #fff);
+    -webkit-mask: url(img/sound-bath.png) no-repeat center / contain; mask: url(img/sound-bath.png) no-repeat center / contain; }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A moving fractal"></canvas>
+<div id="poster">
+  <div class="sheet" role="img" aria-label="Casino Space Travel. New Year Synthy Sound Bath. Free. No RSVP needed. Bring a yoga mat or chair. Outside, dress cozy, bring a blanket. Sit quietly as weird sounds wash over you. January 1st, 11am to noon, La Matadora Gallery, downtown Joshua Tree. Part of La Mat Goes Feral, FeralGirlCollective.net."><a id="back" href="./">&lt;-- back to main site</a></div>
+</div>
+<!-- On the show's own server the site's page is experience.html, not the folder's index. -->
+<script>if (location.port === "8008") document.getElementById("back").href = "experience.html";</script>
+<p id="hint"></p>
+<script type="module" src="js/experience.js"></script>
+</body>
+</html>
