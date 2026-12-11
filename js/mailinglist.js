@@ -1,6 +1,6 @@
 /**
  * The site's mailing list (board #273; Amanda, 2026-12-07): the foot's "mailing list" link
- * opens a box over the page, "get occasional email about new project", an email
+ * opens a box over the page, "get occasional emails about new projects", an email
  * box and "send"; after a send the form is swapped for "thank you" and an "add another" link
  * that brings the empty form back. The address goes to
  * Amanda's Formspree form, without leaving the page. The page's address ending in
